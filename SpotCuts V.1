@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#e2483d">
+<title>Cuts – Spotify clips</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: friendly, quick, made for thumbs
+   IDEA: a mixtape J-card — every song is a strip, your cut is the red stretch
+   PICTURE: each clip shows the whole song as a bar with the chosen part lit
+   COLOUR and TYPE: warm paper or night, tomato red accent, deep teal support; Archivo
+   LAYOUT: one column, now-playing on top, clip maker, then your clips */
+:root{--bg:#f4f1ea;--card:#fffdf8;--ink:#1b1a17;--mute:#6b665c;--line:#e2dccf;--acc:#e2483d;--acc2:#1f6f6b;--soft:#f6d9d5}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#191816;--card:#24221f;--ink:#f1ede4;--mute:#a39d91;--line:#3a3731;--acc:#ef5a4f;--acc2:#5fb8b1;--soft:#4a2724}}
+:root[data-theme=dark]{--bg:#191816;--card:#24221f;--ink:#f1ede4;--mute:#a39d91;--line:#3a3731;--acc:#ef5a4f;--acc2:#5fb8b1;--soft:#4a2724}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:720px;margin:0 auto;padding:16px max(4vw,14px) 80px}
+h1{font-size:34px;line-height:1.05;margin:0;font-weight:800;letter-spacing:-.02em}
+h2{font-size:20px;margin:0 0 12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-top:16px}
+button,.btn{font:600 15px Archivo,system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none}
+button.p{background:var(--acc);border-color:var(--acc);color:#fff}
+button.s{background:var(--acc2);border-color:var(--acc2);color:#fff}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--acc2);outline-offset:2px}
+input,select,textarea{font:16px Archivo,system-ui,sans-serif;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
+label{font-size:14px;color:var(--mute);display:block;margin-bottom:4px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.mute{color:var(--mute);font-size:14px}
+.bar{height:10px;background:var(--line);border-radius:5px;position:relative;overflow:hidden}
+.bar i{position:absolute;top:0;bottom:0;background:var(--acc);border-radius:5px}
+.bar b{position:absolute;top:0;bottom:0;width:2px;background:var(--ink)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<style>
+header{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.tag{font-size:15px;color:var(--mute);margin-top:4px}
+.dev{display:flex;gap:6px;align-items:center}
+.dev select{width:auto;max-width:200px}
+</style>
+<header>
+  <div><h1>Cuts</h1><div class="tag">Play just the best part of every song.</div></div>
+  <div class="dev" id="devBox" hidden>
+    <select id="devSel" aria-label="Play on device"></select>
+    <button id="devRef" title="Refresh devices" aria-label="Refresh devices">↻</button>
+  </div>
+</header>
+
+<style>
+#setup ol{padding-left:20px;margin:0 0 14px}#setup li{margin-bottom:8px}
+.uri{display:flex;gap:6px;margin-top:6px}.uri code{flex:1;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;font-size:14px;overflow-wrap:anywhere}
+.warn{background:var(--soft);border-radius:10px;padding:10px 12px;font-size:14px;margin-bottom:12px}
+</style>
+<section class="card" id="setup" hidden>
+  <h2>Connect your Spotify (one time per device)</h2>
+  <div class="warn" id="fileWarn" hidden>This page is open as a local file. Spotify sign-in only works from a web address (https://…). Host it first, then open that address.</div>
+  <ol>
+    <li>Go to <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">developer.spotify.com/dashboard</a>, log in with your Spotify Premium account and press <b>Create app</b>.</li>
+    <li>Give it any name and description. For <b>Redirect URI</b>, paste this exactly:
+      <div class="uri"><code id="redir"></code><button id="copyRedir">Copy</button></div></li>
+    <li>Tick <b>Web API</b>, agree to the terms and save. Open the app's settings and copy its <b>Client ID</b>.</li>
+  </ol>
+  <label for="cid">Client ID</label>
+  <div class="row"><input id="cid" autocomplete="off" spellcheck="false" style="flex:1 1 240px"><button class="p" id="connect">Connect Spotify</button></div>
+  <p class="mute">On your other devices you only need this same Client ID. The Redirect URI stays the same.</p>
+</section>
+
+<div id="app" hidden>
+
+<style>
+#now{border-color:var(--acc);display:none}
+#now.on{display:block}
+#now .t{font-weight:800;font-size:20px;line-height:1.2}
+#now .bar{height:14px;margin:12px 0 6px}
+.tm{display:flex;justify-content:space-between;font-size:14px;color:var(--mute);font-variant-numeric:tabular-nums}
+</style>
+<section class="card" id="now" aria-live="polite">
+  <div class="mute" id="nowIdx"></div>
+  <div class="t" id="nowName"></div>
+  <div class="mute" id="nowArt"></div>
+  <div class="bar"><i id="nowBar" style="left:0;width:0"></i></div>
+  <div class="tm"><span id="nowPos">0:00</span><span id="nowLen">0:00</span></div>
+  <div class="row" style="margin-top:10px">
+    <button id="skip">Next ⏭</button>
+    <button id="stop">Stop ■</button>
+    <span class="mute" id="nowNote"></span>
+  </div>
+</section>
+
+<style>
+.draft{display:flex;flex-direction:column;gap:6px;padding:12px;border-radius:10px;background:var(--bg);margin:12px 0}
+.draft .n{font-weight:600}
+.tin{display:flex;gap:6px}.tin input{font-variant-numeric:tabular-nums}
+.tin button{flex:none;padding:0 12px}
+</style>
+<section class="card" id="maker">
+  <h2 id="makerTitle">Make a clip</h2>
+  <div class="row">
+    <button class="s" id="grab">Grab what's playing</button>
+    <span class="mute">or paste a song link:</span>
+  </div>
+  <input id="link" placeholder="https://open.spotify.com/track/…" style="margin-top:8px" autocomplete="off" spellcheck="false">
+  <div class="draft" id="draft" hidden>
+    <div><span class="n" id="dName"></span> <span class="mute" id="dArt"></span></div>
+    <div class="bar"><i id="dBar"></i></div>
+    <div class="tm"><span>0:00</span><span id="dDur"></span></div>
+  </div>
+  <div class="grid2" style="margin-top:8px">
+    <div><label for="st">Start (m:ss)</label><div class="tin"><input id="st" inputmode="decimal" placeholder="0:45"><button data-now="st" title="Set start to where the song is now">Now</button></div></div>
+    <div><label for="en">End (m:ss)</label><div class="tin"><input id="en" inputmode="decimal" placeholder="2:10"><button data-now="en" title="Set end to where the song is now">Now</button></div></div>
+  </div>
+  <label for="lbl" style="margin-top:10px">Name for this part (optional)</label>
+  <input id="lbl" placeholder="e.g. the drop, final chorus">
+  <div class="row" style="margin-top:12px">
+    <button class="p" id="save">Save clip</button>
+    <button id="test">▶ Test it</button>
+    <button id="cancel" hidden>Cancel edit</button>
+  </div>
+  <p class="mute" style="margin:10px 0 0">Tip: play the song in Spotify, tap <b>Now</b> on Start when the good bit begins, then <b>Now</b> on End when it should stop.</p>
+</section>
+
+<style>
+.listhead{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:24px 0 0}
+.listhead h2{margin:0}
+.clip{display:grid;grid-template-columns:52px minmax(0,1fr);gap:12px;align-items:start}
+.clip .go{width:52px;height:52px;border-radius:50%;padding:0;font-size:20px}
+.clip .n{font-weight:700;line-height:1.25;overflow-wrap:anywhere}
+.clip .meta{font-size:14px;color:var(--mute);overflow-wrap:anywhere}
+.clip .bar{margin:8px 0 4px}
+.clip .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.clip .acts button{min-height:38px;padding:0 10px;font-size:14px}
+.clip.playing{border-color:var(--acc)}
+.empty{text-align:center;color:var(--mute);padding:28px 16px}
+.chk{display:inline-flex;align-items:center;gap:6px;font-size:15px;color:var(--ink);margin:0}
+.chk input{width:20px;min-height:20px;height:20px}
+</style>
+<div class="listhead">
+  <h2>Your clips</h2>
+  <div class="row">
+    <label class="chk"><input type="checkbox" id="loop"> Loop</label>
+    <button id="shuffle">Shuffle</button>
+    <button class="p" id="playAll">▶ Play all</button>
+  </div>
+</div>
+<div id="list"></div>
+
+<style>
+details.card summary{cursor:pointer;font-weight:600;min-height:28px}
+details textarea{min-height:110px;font-size:13px;margin-top:8px}
+</style>
+<details class="card" id="move">
+  <summary>Copy clips between your phone and PC</summary>
+  <p class="mute">Clips are saved in each browser separately. Copy this text on one device, then paste it in the box below on the other.</p>
+  <textarea id="exp" readonly></textarea>
+  <button id="copyExp" style="margin-top:8px">Copy my clips</button>
+  <textarea id="imp" placeholder="Paste clips from your other device here"></textarea>
+  <button id="doImp" style="margin-top:8px">Add these clips</button>
+</details>
+
+<p class="mute" style="margin-top:24px">Keep this page open while clips play: it's what tells Spotify when to stop. On a phone, keep the screen on (the page asks your phone to stay awake). <a href="#" id="logout">Disconnect Spotify</a></p>
+</div>
+
+</div>
+
+<style>
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:12px;max-width:min(92vw,520px);display:none;gap:12px;align-items:center;z-index:9;box-shadow:0 6px 24px rgba(0,0,0,.25)}
+#toast.on{display:flex}
+#toast button{min-height:36px;background:transparent;color:var(--bg);border-color:var(--bg)}
+</style>
+<div id="toast" role="status"><span id="toastMsg"></span><button id="toastBtn" hidden></button></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const REDIRECT=location.origin+location.pathname.replace(/index\.html$/,'');
+const SCOPES='user-read-playback-state user-modify-playback-state user-read-currently-playing';
+
+let cid=LS.get('cuts.cid','');
+let tok=LS.get('cuts.tok',null);
+let clips=LS.get('cuts.clips',[]);
+let deviceId=LS.get('cuts.dev','');
+let draft=null, editId=null, session=null, wake=null, ticking=false;
+const saveClips=()=>{LS.set('cuts.clips',clips);renderList()};
+
+/* ---------- toast ---------- */
+let toastT;
+function toast(msg,btn,fn){$('#toastMsg').textContent=msg;const b=$('#toastBtn');b.hidden=!btn;if(btn){b.textContent=btn;b.onclick=()=>{fn();$('#toast').classList.remove('on')}}$('#toast').classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>$('#toast').classList.remove('on'),btn?7000:4500)}
+
+/* ---------- time ---------- */
+function parseT(s){s=String(s).trim().replace(',','.');if(!s)return NaN;const p=s.split(':').map(Number);if(p.some(x=>isNaN(x)||x<0))return NaN;return Math.round(p.reduce((a,b)=>a*60+b,0)*1000)}
+function fmt(ms){ms=Math.max(0,Math.round(ms/100)*100);const t=ms/1000,m=Math.floor(t/60),r=+(t-m*60).toFixed(1);return m+':'+(r<10?'0':'')+(Number.isInteger(r)?r:r.toFixed(1))}
+
+/* ---------- auth (PKCE, no secret needed) ---------- */
+const b64u=buf=>btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+async function login(){
+  cid=$('#cid').value.trim();
+  if(!/^[0-9a-f]{32}$/i.test(cid)){toast('That doesn\'t look like a Client ID: it should be 32 letters and numbers.');return}
+  LS.set('cuts.cid',cid);
+  const ver=b64u(crypto.getRandomValues(new Uint8Array(64)));
+  LS.set('cuts.ver',ver);
+  const ch=b64u(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(ver)));
+  location.href='https://accounts.spotify.com/authorize?'+new URLSearchParams({client_id:cid,response_type:'code',redirect_uri:REDIRECT,code_challenge_method:'S256',code_challenge:ch,scope:SCOPES});
+}
+async function tokenReq(params){
+  const r=await fetch('https://accounts.spotify.com/api/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(params)});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok){const e=new Error(j.error_description||j.error||'Spotify sign-in failed');e.auth=true;throw e}
+  tok={a:j.access_token,r:j.refresh_token||(tok&&tok.r),exp:Date.now()+(j.expires_in-60)*1000};
+  LS.set('cuts.tok',tok);
+}
+async function access(){
+  if(!tok)throw Object.assign(new Error('Not connected to Spotify'),{auth:true});
+  if(Date.now()>tok.exp){
+    try{await tokenReq({grant_type:'refresh_token',refresh_token:tok.r,client_id:cid})}
+    catch(e){logout();throw e}
+  }
+  return tok.a;
+}
+function logout(){tok=null;LS.set('cuts.tok',null);stopSession();show()}
+
+async function api(method,path,body,retry=true){
+  const t0=Date.now();
+  const r=await fetch('https://api.spotify.com/v1'+path,{method,headers:Object.assign({Authorization:'Bearer '+await access()},body?{'Content-Type':'application/json'}:{}),body:body?JSON.stringify(body):undefined});
+  api.rtt=Date.now()-t0;
+  if(r.status===401&&retry){tok.exp=0;return api(method,path,body,false)}
+  if(r.status===429&&retry){await sleep((+r.headers.get('Retry-After')||2)*1000);return api(method,path,body,false)}
+  const txt=await r.text();let j=null;try{j=txt?JSON.parse(txt):null}catch(e){}
+  if(!r.ok){const e=new Error((j&&j.error&&j.error.message)||('Spotify error '+r.status));e.status=r.status;e.reason=j&&j.error&&j.error.reason;throw e}
+  return j;
+}
+api.rtt=0;
+
+/* ---------- devices ---------- */
+async function loadDevices(){
+  try{
+    const j=await api('GET','/me/player/devices');const ds=(j&&j.devices)||[];
+    const sel=$('#devSel');
+    sel.innerHTML='<option value="">Active device</option>'+ds.map(d=>`<option value="${esc(d.id)}">${esc(d.name)}${d.is_active?' (active)':''}</option>`).join('');
+    if(deviceId&&!ds.some(d=>d.id===deviceId))deviceId='';
+    sel.value=deviceId;
+    return ds;
+  }catch(e){toast(e.message);return[]}
+}
+
+/* ---------- playback engine ---------- */
+async function playOn(c){
+  const q=deviceId?'?device_id='+encodeURIComponent(deviceId):'';
+  try{await api('PUT','/me/player/play'+q,{uris:[c.uri],position_ms:c.start})}
+  catch(e){
+    if(e.status===404){
+      const ds=await loadDevices();
+      const d=ds.find(x=>x.is_active)||ds[0];
+      if(!d)throw new Error('No Spotify device found. Open Spotify on your phone or PC, play any song for a second, then try again.');
+      deviceId=d.id;$('#devSel').value=d.id;
+      await api('PUT','/me/player/play?device_id='+encodeURIComponent(d.id),{uris:[c.uri],position_ms:c.start});
+    }else if(e.status===403){throw new Error('Spotify refused to play. Playback control needs Spotify Premium. ('+e.message+')')}
+    else throw e;
+  }
+}
+async function startSession(list,i=0){
+  if(!list.length)return;
+  stopSession();
+  session={list,i,c:null,pos:0,at:Date.now(),playing:true,endT:null,adv:false};
+  try{await playCurrent()}catch(e){toast(e.message);stopSession();return}
+  session.poll=setInterval(tick,1000);
+  try{if(navigator.wakeLock)wake=await navigator.wakeLock.request('screen')}catch(e){}
+}
+async function playCurrent(){
+  const c=session.list[session.i];
+  session.c=c;session.t=Date.now();session.pos=c.start;session.at=Date.now();session.playing=true;
+  renderNow();renderList();
+  await playOn(c);
+  session.t=Date.now();session.at=Date.now();
+}
+async function tick(){
+  if(!session||ticking||session.adv)return;
+  const s=session,c=s.c;
+  if(Date.now()-s.t<1200)return;
+  ticking=true;
+  try{
+    const p=await api('GET','/me/player');
+    if(session!==s||s.c!==c||s.adv)return;
+    if(!p||!p.item)return;
+    if(p.item.uri!==c.uri){
+      if(Date.now()-s.t>5000)stopSession('Stopped: a different song started in Spotify.');
+      return;
+    }
+    const pos=p.progress_ms+(p.is_playing?api.rtt/2:0);
+    s.pos=pos;s.at=Date.now();s.playing=p.is_playing;
+    clearTimeout(s.endT);
+    if(!p.is_playing)return;
+    const rem=c.end-pos;
+    if(rem<=120)advance();
+    else if(rem<2600)s.endT=setTimeout(advance,rem);
+  }catch(e){if(e.auth)toast(e.message)}
+  finally{ticking=false}
+}
+async function advance(){
+  const s=session;if(!s||s.adv)return;
+  s.adv=true;clearTimeout(s.endT);
+  try{
+    if(s.i+1<s.list.length)s.i++;
+    else if($('#loop').checked)s.i=0;
+    else{await api('PUT','/me/player/pause'+(deviceId?'?device_id='+encodeURIComponent(deviceId):'')).catch(()=>{});stopSession('Done.');return}
+    await playCurrent();
+  }catch(e){toast(e.message);stopSession()}
+  finally{if(session===s)s.adv=false}
+}
+function stopSession(msg){
+  if(session){clearInterval(session.poll);clearTimeout(session.endT)}
+  session=null;
+  try{wake&&wake.release()}catch(e){}wake=null;
+  $('#now').classList.remove('on');renderList();
+  if(msg)toast(msg);
+}
+function renderNow(){
+  if(!session)return;
+  const s=session,c=s.c;
+  $('#now').classList.add('on');
+  $('#nowIdx').textContent=s.list.length>1?`Clip ${s.i+1} of ${s.list.length}`:'Playing clip';
+  $('#nowName').textContent=c.label?`${c.name} · ${c.label}`:c.name;
+  $('#nowArt').textContent=c.artist||'';
+  $('#nowLen').textContent=fmt(c.end-c.start);
+}
+function frame(){
+  if(session&&session.c){
+    const s=session,c=s.c;
+    const pos=Math.min(c.end,s.pos+(s.playing?Date.now()-s.at:0));
+    const f=Math.max(0,Math.min(1,(pos-c.start)/(c.end-c.start)));
+    $('#nowBar').style.width=(f*100)+'%';
+    $('#nowPos').textContent=fmt(pos-c.start);
+    $('#nowNote').textContent=s.playing?'':'Paused in Spotify';
+  }
+  requestAnimationFrame(frame);
+}
+
+/* ---------- clip maker ---------- */
+const trackId=s=>{const m=String(s).match(/track[/:]([A-Za-z0-9]{22})/)||String(s).match(/^([A-Za-z0-9]{22})$/);return m&&m[1]};
+const fromItem=it=>({uri:it.uri,name:it.name,artist:(it.artists||(it.show?[{name:it.show.name}]:[])).map(a=>a.name).join(', '),dur:it.duration_ms||0});
+function renderDraft(){
+  const d=$('#draft');d.hidden=!draft;if(!draft)return;
+  $('#dName').textContent=draft.name;$('#dArt').textContent=draft.artist?'· '+draft.artist:'';
+  $('#dDur').textContent=draft.dur?fmt(draft.dur):'';
+  const st=parseT($('#st').value),en=parseT($('#en').value),bar=$('#dBar');
+  if(draft.dur&&st>=0&&en>st){bar.style.left=(st/draft.dur*100)+'%';bar.style.width=((Math.min(en,draft.dur)-st)/draft.dur*100)+'%'}
+  else{bar.style.left='0';bar.style.width='0'}
+}
+async function loadLink(){
+  const id=trackId($('#link').value);
+  if(!id){if($('#link').value.trim())toast('Paste a Spotify song link, like open.spotify.com/track/…');return}
+  try{draft=fromItem(await api('GET','/tracks/'+id))}
+  catch(e){draft={uri:'spotify:track:'+id,name:'Song '+id.slice(0,6),artist:'',dur:0};toast('Couldn\'t look up the song name, but the clip will still play.')}
+  renderDraft();
+}
+async function grab(field){
+  try{
+    const p=await api('GET','/me/player/currently-playing');
+    if(!p||!p.item){toast('Nothing is playing in Spotify right now.');return}
+    const it=fromItem(p.item);
+    if(!draft||draft.uri!==it.uri){draft=it;$('#link').value='';if(!field){$('#st').value='';$('#en').value=''}}
+    const pos=p.progress_ms+api.rtt/2;
+    if(field)$('#'+field).value=fmt(Math.round(pos/100)*100);
+    else if(!$('#st').value){$('#st').value=fmt(Math.floor(pos/1000)*1000)}
+    renderDraft();
+  }catch(e){toast(e.message)}
+}
+function readForm(){
+  if(!draft){toast('Pick a song first: grab what\'s playing or paste a link.');return null}
+  const st=parseT($('#st').value||'0');let en=parseT($('#en').value);
+  if(isNaN(st)){toast('Start time should look like 0:45');return null}
+  if(isNaN(en)){if($('#en').value.trim()){toast('End time should look like 2:10');return null}en=draft.dur?draft.dur:st+30000}
+  if(draft.dur&&en>draft.dur)en=draft.dur;
+  if(en-st<1000){toast('End needs to be at least a second after the start.');return null}
+  if(draft.dur&&st>=draft.dur){toast('Start is after the song ends ('+fmt(draft.dur)+').');return null}
+  return Object.assign({},draft,{start:st,end:en,label:$('#lbl').value.trim()});
+}
+function resetForm(){draft=null;editId=null;['link','st','en','lbl'].forEach(k=>$('#'+k).value='');$('#cancel').hidden=true;$('#makerTitle').textContent='Make a clip';$('#save').textContent='Save clip';renderDraft()}
+function save(){
+  const c=readForm();if(!c)return;
+  if(editId){const i=clips.findIndex(x=>x.id===editId);if(i>-1)clips[i]=Object.assign(c,{id:editId})}
+  else clips.push(Object.assign(c,{id:Date.now().toString(36)+Math.random().toString(36).slice(2,6)}));
+  saveClips();toast(editId?'Clip updated.':'Clip saved.');resetForm();
+}
+function edit(id){
+  const c=clips.find(x=>x.id===id);if(!c)return;
+  editId=id;draft={uri:c.uri,name:c.name,artist:c.artist,dur:c.dur};
+  $('#st').value=fmt(c.start);$('#en').value=fmt(c.end);$('#lbl').value=c.label||'';$('#link').value='';
+  $('#cancel').hidden=false;$('#makerTitle').textContent='Edit clip';$('#save').textContent='Save changes';
+  renderDraft();$('#maker').scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+/* ---------- list ---------- */
+function renderList(){
+  const L=$('#list');
+  if(!clips.length){L.innerHTML='<div class="card empty">No clips yet. Make your first one above.</div>'}
+  else L.innerHTML=clips.map((c,i)=>{
+    const on=session&&session.c&&session.c.id===c.id;
+    const bar=c.dur?`<div class="bar"><i style="left:${c.start/c.dur*100}%;width:${(c.end-c.start)/c.dur*100}%"></i></div>`:'';
+    return `<div class="card clip${on?' playing':''}" data-id="${esc(c.id)}">
+      <button class="p go" data-act="play" aria-label="Play ${esc(c.name)}">▶</button>
+      <div><div class="n">${esc(c.name)}${c.label?` <span class="mute">· ${esc(c.label)}</span>`:''}</div>
+      <div class="meta">${esc(c.artist)}${c.artist?' · ':''}${fmt(c.start)} → ${fmt(c.end)} (${fmt(c.end-c.start)})</div>
+      ${bar}
+      <div class="acts"><button data-act="edit">Edit</button><button data-act="up" ${i?'':'disabled'} aria-label="Move up">↑</button><button data-act="down" ${i<clips.length-1?'':'disabled'} aria-label="Move down">↓</button><button data-act="del">Delete</button></div></div></div>`}).join('');
+  $('#playAll').disabled=$('#shuffle').disabled=!clips.length;
+  $('#exp').value=JSON.stringify(clips.map(({id,...c})=>c));
+}
+$('#list').addEventListener('click',e=>{
+  const b=e.target.closest('button[data-act]');if(!b)return;
+  const id=b.closest('[data-id]').dataset.id,i=clips.findIndex(c=>c.id===id);if(i<0)return;
+  const a=b.dataset.act;
+  if(a==='play')startSession([clips[i]]);
+  if(a==='edit')edit(id);
+  if(a==='up'&&i>0){[clips[i-1],clips[i]]=[clips[i],clips[i-1]];saveClips()}
+  if(a==='down'&&i<clips.length-1){[clips[i+1],clips[i]]=[clips[i],clips[i+1]];saveClips()}
+  if(a==='del'){const gone=clips.splice(i,1)[0];saveClips();toast('Clip deleted.','Undo',()=>{clips.splice(i,0,gone);saveClips()})}
+});
+
+/* ---------- wiring ---------- */
+$('#connect').onclick=login;
+$('#copyRedir').onclick=()=>copy(REDIRECT,'Redirect URI copied.');
+$('#grab').onclick=()=>grab();
+document.querySelectorAll('[data-now]').forEach(b=>b.onclick=()=>grab(b.dataset.now));
+$('#link').addEventListener('change',loadLink);
+$('#link').addEventListener('paste',()=>setTimeout(loadLink,0));
+['st','en'].forEach(k=>$('#'+k).addEventListener('input',renderDraft));
+$('#save').onclick=save;
+$('#cancel').onclick=resetForm;
+$('#test').onclick=()=>{const c=readForm();if(c)startSession([Object.assign(c,{id:'test'})])};
+$('#playAll').onclick=()=>startSession(clips.slice());
+$('#shuffle').onclick=()=>{const a=clips.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}startSession(a)};
+$('#skip').onclick=advance;
+$('#stop').onclick=async()=>{stopSession();try{await api('PUT','/me/player/pause'+(deviceId?'?device_id='+encodeURIComponent(deviceId):''))}catch(e){}};
+$('#loop').checked=LS.get('cuts.loop',false);
+$('#loop').onchange=()=>LS.set('cuts.loop',$('#loop').checked);
+$('#devSel').onchange=()=>{deviceId=$('#devSel').value;LS.set('cuts.dev',deviceId)};
+$('#devRef').onclick=loadDevices;
+$('#logout').onclick=e=>{e.preventDefault();logout()};
+$('#copyExp').onclick=()=>copy($('#exp').value,'Clips copied. Paste them on your other device.');
+$('#doImp').onclick=()=>{
+  try{const arr=JSON.parse($('#imp').value);if(!Array.isArray(arr))throw 0;
+    let n=0;for(const c of arr){if(c&&typeof c.uri==='string'&&/^spotify:(track|episode):[A-Za-z0-9]+$/.test(c.uri)&&c.end>c.start){clips.push({id:Date.now().toString(36)+n+Math.random().toString(36).slice(2,5),uri:c.uri,name:String(c.name||'Song'),artist:String(c.artist||''),dur:+c.dur||0,start:+c.start,end:+c.end,label:String(c.label||'')});n++}}
+    saveClips();$('#imp').value='';toast(n+' clip'+(n===1?'':'s')+' added.');
+  }catch(e){toast('That text isn\'t a clip list. Copy it again from your other device.')}
+};
+document.addEventListener('visibilitychange',async()=>{if(session&&document.visibilityState==='visible'){try{if(navigator.wakeLock)wake=await navigator.wakeLock.request('screen')}catch(e){}tick()}});
+async function copy(t,msg){try{await navigator.clipboard.writeText(t);toast(msg)}catch(e){toast('Couldn\'t copy automatically. Select the text and copy it yourself.')}}
+
+function show(){
+  const ok=!!tok;
+  $('#setup').hidden=ok;$('#app').hidden=!ok;$('#devBox').hidden=!ok;
+  $('#redir').textContent=REDIRECT;$('#cid').value=cid;
+  $('#fileWarn').hidden=location.protocol!=='file:';
+  if(ok){renderList();loadDevices()}
+}
+
+(async()=>{
+  const q=new URLSearchParams(location.search);
+  if(q.get('code')){
+    try{await tokenReq({client_id:cid,grant_type:'authorization_code',code:q.get('code'),redirect_uri:REDIRECT,code_verifier:LS.get('cuts.ver','')});toast('Connected to Spotify.')}
+    catch(e){toast('Sign-in failed: '+e.message)}
+    history.replaceState(null,'',REDIRECT);
+  }else if(q.get('error')){toast('Spotify sign-in was cancelled.');history.replaceState(null,'',REDIRECT)}
+  show();
+  requestAnimationFrame(frame);
+})();
+}
+</script>
+</body>
+</html>
